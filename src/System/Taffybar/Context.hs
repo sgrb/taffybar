@@ -1009,10 +1009,17 @@ startX11EventHandler = do
     -- XXX: The event loop needs its own X11Context to separately handle
     -- communications from the X server. We deliberately avoid using the context
     -- from x11ContextVar here.
-    lift $
-      withX11Context def $
-        eventLoop
-          (\e -> runReaderT (handleX11Event e) c)
+    let runOnce =
+          withX11Context def $
+            eventLoop
+              (\e -> runReaderT (handleX11Event e) c)
+        loop =
+          runOnce `catchAny` \err -> do
+            logIO WARNING $
+              "X11 event loop crashed, restarting: " ++ show err
+            threadDelay 1_000_000
+            loop
+    liftIO loop
 
 setupBarWindow :: Context -> StrutConfig -> Gtk.Window -> IO ()
 setupBarWindow context config window =
